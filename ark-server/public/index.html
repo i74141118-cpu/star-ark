@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星際方舟號 補給任務</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 溫暖、清楚、低刺激的太空冒險；治療師畫面冷靜如臨床紀錄
+   IDEA: 飛船甲板＋天空空投；每個孩子的手機就是他的感應器與名牌
+   PICTURE: 大螢幕星空，補給品掉落，甲板上站著每位玩家的頭像
+   COLOUR and TYPE: 深夜太空底，安全綠、污染紅、警報黃；標楷體
+   LAYOUT: 三種身分各自一個畫面：玩家手機、遊戲大螢幕、治療師控制台 */
+:root{color-scheme:dark;--bg:#0c0b1d;--ink:#f3f1ff;--dim:#a9a6c9;--panel:#17152f;--line:#2d2a52;--green:#35d98a;--red:#ff5b62;--yellow:#ffd23f;--teal:#47e3cf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 "BiauKaiTC","BiauKai","標楷體-繁","標楷體","DFKai-SB","TW-Kai","LXGW WenKai TC","Kaiti TC",serif;overflow:hidden;user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:48px;padding:10px 22px;background:#5b55c9;color:#fff;font-weight:700;box-shadow:0 5px 0 #0006;transition:transform .1s,box-shadow .1s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button.go{background:var(--green);color:#06210f}
+button.ghost{background:#2e2a5e}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 120%,#2a1d5a 0%,#141030 45%,#0c0b1d 80%)}
+#stars{position:absolute;inset:0;width:100%;height:100%}
+.planet{position:absolute;right:7%;top:22%;width:13vmin;height:13vmin;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd6ff,#2f5fb8 55%,#16224d);box-shadow:0 0 60px #2f5fb855}
+.planet::after{content:"";position:absolute;left:-30%;top:42%;width:160%;height:16%;border-radius:50%;border:3px solid #9fd8ff88;transform:rotate(-14deg)}
+#deck{position:absolute;left:0;right:0;bottom:0;height:28%;background:linear-gradient(#3a3f63,#23263f 30%,#181a2e);border-top:4px solid #5a6191}
+#deck::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 79px,#ffffff0d 79px 80px)}
+.zone{position:absolute;top:0;bottom:0;width:50%;transition:background .25s,box-shadow .25s}
+.zone.l{left:0}.zone.r{right:0}
+.zone.ok{background:linear-gradient(#35d98a88,#35d98a22);box-shadow:inset 0 6px 0 var(--green)}
+.zone.bad{background:linear-gradient(#ff5b6288,#ff5b6222);box-shadow:inset 0 6px 0 var(--red)}
+#sensor{position:absolute;left:50%;top:0;bottom:0;width:10px;margin-left:-5px;background:repeating-linear-gradient(var(--teal) 0 22px,transparent 22px 36px);box-shadow:0 0 18px var(--teal);opacity:.9}
+#astro{position:absolute;bottom:42%;left:50%;width:min(11vh,12vw);transform:translateX(-50%);transition:left .28s cubic-bezier(.3,1.4,.6,1)}
+@media(max-height:560px){#astro{bottom:8%}}
+#crew{position:absolute;inset:0;display:none}
+body.m-screen #crew{display:block}body.m-screen #astro{display:none}
+.cm{position:absolute;bottom:10%;width:var(--cs,92px);margin-left:calc(var(--cs,92px)/-2);display:flex;flex-direction:column;align-items:center;transition:left .3s cubic-bezier(.3,1.4,.6,1)}
+.cm svg{width:100%;height:auto;border-radius:50%;border:4px solid #fff;box-shadow:0 6px 0 #0007}
+.cm span{margin-top:4px;font-size:16px;font-weight:700;background:#0c0b1dcc;border-radius:10px;padding:0 8px;max-width:150%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm.hop{animation:hop .35s ease-out}@keyframes hop{40%{transform:translateY(-22px)}}
+.item{position:absolute;top:0;width:var(--sz);height:var(--sz);margin-left:calc(var(--sz)/-2);display:none;filter:drop-shadow(0 10px 14px #0008)}
+.item.show{display:block}
+.spr{position:relative;width:100%;height:100%}.spr img{width:100%;height:100%;object-fit:contain;display:block}.spr .mk{position:absolute;inset:0;width:100%;height:100%}
+.item.got{animation:got .7s ease-out forwards}
+.item.lost{animation:lost .7s ease-in forwards}
+@keyframes got{0%{transform:var(--tf) scale(1)}40%{transform:var(--tf) scale(1.25);filter:drop-shadow(0 0 30px var(--green))}100%{transform:var(--tf) scale(.2);opacity:0}}
+@keyframes lost{to{transform:var(--tf) translateY(30px) scale(.8);opacity:0}}
+#msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(26px,4.4vw,52px);font-weight:700;text-align:center;line-height:1.2;text-shadow:0 4px 20px #000a;pointer-events:none;white-space:nowrap}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:16px 22px;pointer-events:none}
+#lvname{font-weight:700;font-size:clamp(18px,2.2vw,26px)}
+#target{font-size:15px;color:var(--yellow);margin-top:2px}
+#prog{margin-top:160px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:50vw}
+#prog i{width:14px;height:14px;border-radius:50%;background:#ffffff22}
+#prog i.ok{background:var(--green)}#prog i.no{background:#77749c}#prog i.now{outline:2px solid var(--ink)}
+#alarm{position:absolute;inset:0;pointer-events:none;opacity:0}
+#alarm.on{animation:flash .5s steps(2) infinite}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+#alarm::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 18px var(--yellow),inset 0 0 160px #ffd23f99}
+.beacon{position:absolute;top:18px;width:9vmin;height:9vmin;border-radius:50%;background:radial-gradient(#fff6c4,var(--yellow) 45%,#ffd23f00 70%)}
+.beacon.a{left:18%}.beacon.b{right:18%}
+</style>
+<div id="stage">
+  <canvas id="stars"></canvas>
+  <div class="planet"></div>
+  <div id="hud"><div><div id="lvname"></div><div id="target"></div></div><div id="prog"></div></div>
+  <div class="item" id="itL"></div><div class="item" id="itR"></div>
+  <div id="deck"><div class="zone l" id="zL"></div><div class="zone r" id="zR"></div><div id="sensor"></div>
+    <svg id="astro" viewBox="0 0 100 120" aria-label="小太空人">
+      <ellipse cx="50" cy="116" rx="30" ry="5" fill="#0006"/>
+      <rect x="24" y="58" width="52" height="50" rx="18" fill="#e9ecff"/>
+      <rect x="38" y="70" width="24" height="14" rx="4" fill="#47e3cf"/><circle cx="44" cy="77" r="3" fill="#ffd23f"/><circle cx="56" cy="77" r="3" fill="#ff5b62"/>
+      <circle cx="50" cy="36" r="30" fill="#f4f5ff"/><rect x="28" y="22" width="44" height="30" rx="15" fill="#1c2250"/>
+      <rect x="34" y="27" width="14" height="8" rx="4" fill="#8fb4ff" opacity=".7"/>
+    </svg>
+    <div id="crew"></div>
+  </div>
+  <div id="alarm"><div class="beacon a"></div><div class="beacon b"></div></div>
+  <div id="msg"></div>
+</div>
+
+<style>
+#bar{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:12px;display:flex;gap:8px;align-items:center;background:#fff8e6;border:5px solid #ffd23f;border-radius:32px;padding:8px 12px;z-index:5;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center;box-shadow:0 8px 0 #c99a12,0 14px 30px #0008}
+#bar button{padding:6px 16px;font-size:19px;color:#2b1d00;display:inline-flex;align-items:center;gap:8px;min-height:52px}
+#bar button svg{width:26px;height:26px;flex:none}
+#bar .pos[data-p=left]{background:#ff9b54;box-shadow:0 6px 0 #c4621f}
+#bar .pos[data-p=center]{background:#7ee8d6;box-shadow:0 6px 0 #2ea893}
+#bar .pos[data-p=right]{background:#c9a2ff;box-shadow:0 6px 0 #8a5fd0}
+#bar .pos.on{outline:5px solid #fff;outline-offset:2px}
+#bar #bPause{background:#ffe066;box-shadow:0 6px 0 #c9a514}
+#bar #bEnd{background:#ff8fab;box-shadow:0 6px 0 #c9516f}
+#bar #bHide{background:#e3e0f5;box-shadow:0 6px 0 #a19cc4;font-size:16px}
+#bar.hide{display:none}
+</style>
+<div id="bar" class="hide">
+  <button class="pos" data-p="left"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" stroke="#2b1d00" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>左邊</button>
+  <button class="pos on" data-p="center"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#2b1d00"/></svg>中間</button>
+  <button class="pos" data-p="right">右邊<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" stroke="#2b1d00" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button id="bPause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="2" fill="#2b1d00"/><rect x="14" y="5" width="4" height="14" rx="2" fill="#2b1d00"/></svg><span id="pTxt">暫停</span></button>
+  <button id="bEnd"><svg viewBox="0 0 24 24"><path d="M5 21V4m0 0h12l-3 4 3 4H5" stroke="#2b1d00" stroke-width="2.5" fill="#fff" stroke-linejoin="round"/></svg>結束</button>
+  <button id="bHide">藏起來</button>
+</div>
+
+<style>
+#players{position:fixed;top:12px;right:14px;z-index:12;display:none;gap:8px;align-items:flex-start;max-width:70vw;flex-wrap:wrap;justify-content:flex-end}
+body.showpl #players{display:flex}
+.pl{display:flex;flex-direction:column;align-items:center;width:84px}
+.pl svg{width:50px;height:50px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 0 #0006}
+.pl span{font-size:13px;line-height:1.2;margin-top:3px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0c0b1dcc;padding:1px 6px;border-radius:8px}
+.pl .sc{display:flex;align-items:center;gap:3px;font-size:14px;color:#ffe066;margin-top:2px;background:#0c0b1dcc;padding:0 7px;border-radius:8px;font-variant-numeric:tabular-nums}
+.pl .sc svg,.lp i svg{width:13px;height:13px;border:0;border-radius:0;box-shadow:none}
+.pl.more{justify-content:center;height:56px;font-weight:700}
+.rst{flex-basis:100%;text-align:right;font-size:13px;color:#ffe066}.rst.off{color:var(--dim)}
+.rst::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#77749c;margin-right:6px}.rst.on::before{background:var(--green)}
+.scr{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:20px;background:#0c0b1dcc;backdrop-filter:blur(3px);overflow:auto}
+.scr.on{display:flex}
+.card{width:min(900px,100%);background:var(--panel);border:5px solid #3d3880;border-radius:36px;padding:clamp(20px,4vw,44px);margin:auto}
+.card h1{font-size:clamp(32px,5vw,52px);line-height:1.3;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.card h2{font-size:clamp(26px,3.6vw,38px);line-height:1.3;margin:0 0 14px;font-weight:700}
+.card h3{font-size:19px;margin:22px 0 8px}
+.story{font-size:clamp(18px,2.1vw,22px);line-height:1.75;background:#0c0b1d;border-radius:16px;padding:18px 22px;border-left:6px solid var(--teal)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px;align-items:center}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.lv{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 14px 20px;border-radius:30px;font-weight:400;line-height:1.5;color:#22163a;border:5px solid #fff}
+.lv:hover{transform:translateY(-4px) rotate(-1deg)}
+.lv[data-lv="1"]{background:#b8f2a6;box-shadow:0 8px 0 #5fb24a}
+.lv[data-lv="2"]{background:#a6dcff;box-shadow:0 8px 0 #4b95cc}
+.lv[data-lv="3"]{background:#ffc2a6;box-shadow:0 8px 0 #d36d45}
+.lv .ic{display:flex;gap:4px;height:84px;margin-bottom:6px}
+.lv .ic>div{width:76px;height:76px}
+.lv .num{font-size:19px;background:#fff;border-radius:999px;padding:2px 14px;margin-bottom:6px}
+.lv b{display:block;font-size:24px;margin-bottom:6px}
+.lv span{font-size:18px}
+@media(max-width:600px){.lvls{grid-template-columns:1fr}}
+.tools{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:26px}
+.big{font-size:clamp(52px,9vw,96px);font-weight:700;color:var(--green);line-height:1}
+.note{font-size:15px;color:var(--dim)}
+#cd{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;font-size:30vmin;font-weight:700;color:var(--teal);text-shadow:0 0 40px #47e3cf88;pointer-events:none}
+.backb{display:inline-flex;align-items:center;gap:6px;font-size:16px}
+.backb svg{width:20px;height:20px}
+</style>
+<div id="players"></div>
+
+<section class="scr" id="sRole"><div class="card" style="text-align:center;width:min(820px,100%)">
+  <h2>這台裝置要當作？</h2>
+  <div class="lvls" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <button class="lv" data-role="phone" style="background:#b8f2a6;box-shadow:0 8px 0 #5fb24a"><b>玩家手機</b><span>選頭像後就是孩子的感應器</span></button>
+    <button class="lv" data-role="screen" style="background:#a6dcff;box-shadow:0 8px 0 #4b95cc"><b>遊戲大螢幕</b><span>投影給大家看的遊戲畫面</span></button>
+    <button class="lv" data-role="therapist" style="background:#ffe066;box-shadow:0 8px 0 #c9a514"><b>治療師控制台</b><span>選關卡、控制遊戲、修正位置</span></button>
+  </div>
+</div></section>
+
+<style>
+.avs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.av{padding:8px;border-radius:24px;background:#2e2a5e;box-shadow:0 5px 0 #0006;min-height:0}
+.av svg{width:100%;max-width:110px;aspect-ratio:1;display:block;margin:auto;border-radius:50%}
+.av.sel{background:#ffd23f;outline:4px solid #fff}
+#nick{width:100%;font:inherit;font-size:24px;padding:12px 18px;border-radius:999px;border:4px solid #5b55c9;background:#fff;color:#22163a;text-align:center}
+#nickErr{color:var(--red);min-height:1.5em;text-align:center}
+</style>
+<section class="scr" id="sProfile"><div class="card" style="width:min(600px,100%)">
+  <h2 style="text-align:center;color:#ffe066">選一個太空見習生頭像</h2>
+  <div class="avs" id="avs"></div>
+  <input id="nick" maxlength="8" placeholder="輸入你的暱稱" autocomplete="off">
+  <div id="nickErr"></div>
+  <div class="row" style="justify-content:center;margin-top:6px"><button class="go" id="bProf">登上飛船！</button></div>
+</div></section>
+
+<style>
+#sPhone .card{width:min(520px,100%);text-align:center;padding:18px 18px 24px}
+.ptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pme{display:flex;align-items:center;gap:10px;background:#fff8e6;color:#22163a;border-radius:999px;padding:4px 16px 4px 4px;box-shadow:0 5px 0 #c99a12;min-height:0}
+.pme svg{width:52px;height:52px;border-radius:50%}
+.pme b{font-size:20px}
+.pscore{font-size:22px;color:#ffe066;font-variant-numeric:tabular-nums}
+#phStat{font-size:16px;color:var(--dim);margin:12px 0 0}
+.snbig{font-size:clamp(72px,24vw,150px);font-weight:700;line-height:1;margin:8px 0 2px}
+.snbig.left{color:#ff9b54}.snbig.right{color:#c9a2ff}.snbig.center{color:#7ee8d6}
+#phFb{min-height:1.6em;font-size:26px;font-weight:700}
+.pbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 4px}
+.pbtns button{min-height:76px;font-size:26px;color:#2b1d00;border-radius:24px}
+.pbtns [data-pp=left]{background:#ff9b54;box-shadow:0 6px 0 #c4621f}.pbtns [data-pp=center]{background:#7ee8d6;box-shadow:0 6px 0 #2ea893}.pbtns [data-pp=right]{background:#c9a2ff;box-shadow:0 6px 0 #8a5fd0}
+.pbtns button.on{outline:5px solid #fff;outline-offset:2px}
+.meter{position:relative;height:16px;border-radius:8px;background:#0c0b1d;margin:10px 0;overflow:hidden}
+.meter i{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--teal)}
+.meter b{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff6}
+.snbox{background:#0c0b1d;border-radius:22px;padding:12px 14px;margin-top:14px}
+.sninfo{font-size:16px;color:var(--dim);line-height:1.6;margin:6px 0}
+.snrange{width:100%;accent-color:var(--teal)}
+.snrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.snrow button{font-size:16px;min-height:44px;padding:8px 16px}
+</style>
+<section class="scr" id="sPhone"><div class="card">
+  <div class="ptop"><button class="ghost backb" data-back><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button>
+    <div class="pscore" id="phScore">0 分</div></div>
+  <div style="display:flex;justify-content:center;margin-top:12px"><button class="pme" id="phMe"></button></div>
+  <p id="phStat"></p>
+  <div id="snBig" class="snbig center">中間</div>
+  <div class="meter" id="snMeter"><b></b><i></i></div>
+  <div id="phFb"></div>
+  <div class="pbtns"><button data-pp="left">左</button><button data-pp="center">中</button><button data-pp="right">右</button></div>
+  <div class="snbox" id="snBox"></div>
+</div></section>
+
+<style>
+.lobby{width:min(1100px,100%);margin:auto;text-align:center}
+.ltitle{font-size:clamp(36px,6vw,72px);line-height:1.15;margin:0 0 10px;color:#ffe066;text-shadow:0 5px 0 #b3410e,0 10px 24px #000a;text-wrap:balance}
+.lstat{font-size:18px;color:#ffe066;margin-bottom:26px}.lstat.off{color:var(--dim)}
+.lgrid{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.lp{width:150px;display:flex;flex-direction:column;align-items:center;background:#fff8e6;border:5px solid #ffd23f;border-radius:30px;padding:14px 10px 12px;color:#22163a;box-shadow:0 8px 0 #c99a12}
+.lp svg.a{width:100px;height:100px;border-radius:50%}
+.lp b{font-size:22px;margin-top:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp i{font-style:normal;font-size:18px;color:#b3410e;display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.ctl{width:min(1000px,100%)}
+.ctl h3{font-size:20px;margin:26px 0 10px;color:#ffe066}
+.ctlhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}.ctlhead .lstat{margin:0;font-size:15px}
+.clist{display:grid;gap:10px}
+.crow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;background:#0c0b1d;border-radius:20px;padding:10px 14px}
+.crow svg.a{width:52px;height:52px;border-radius:50%}
+.crow .who b{font-size:19px;display:block}.crow .who span{font-size:14px;color:var(--dim)}
+.crow .pp{display:flex;gap:8px}
+.crow .pp button{min-width:68px;font-size:17px;padding:8px 12px;color:#2b1d00}
+.crow .pp [data-p=left]{background:#ff9b54;box-shadow:0 5px 0 #c4621f}.crow .pp [data-p=center]{background:#7ee8d6;box-shadow:0 5px 0 #2ea893}.crow .pp [data-p=right]{background:#c9a2ff;box-shadow:0 5px 0 #8a5fd0}
+.crow .pp button.on{outline:4px solid #fff;outline-offset:2px}
+@media(max-width:600px){.crow{grid-template-columns:48px minmax(0,1fr)}.crow .pp{grid-column:1/-1}.crow .pp button{flex:1}}
+#cNow{font-size:17px}
+#cMsg{color:var(--yellow)}
+</style>
+<section class="scr" id="sLobby" style="background:#0c0b1d99;backdrop-filter:none">
+  <button class="ghost backb" data-back style="position:fixed;top:16px;left:16px;z-index:11"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button>
+  <div class="lobby">
+    <h1 class="ltitle">星際方舟號：補給品大搶救</h1>
+    <div class="lstat" id="lStat">連線中…</div>
+    <div class="lgrid" id="lGrid"></div>
+  </div>
+</section>
+
+<section class="scr" id="sCtl"><div class="card ctl">
+  <div class="ctlhead"><div style="display:flex;align-items:center;gap:14px"><button class="ghost backb" data-back><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>返回</button><h2 style="margin:0">治療師控制台</h2></div><div class="lstat" id="cStat">連線中…</div></div>
+  <h3>選擇關卡（大螢幕與所有玩家同時開始）</h3>
+  <div class="lvls" style="margin-top:0">
+    <button class="lv" data-lv="1" data-go="1"><div class="ic" data-ic="battery:green,battery:red"></div><div class="num">第一關</div><b>能量電池大篩選</b></button>
+    <button class="lv" data-lv="2" data-go="2"><div class="ic" data-ic="circle:steel,square:steel"></div><div class="num">第二關</div><b>修復破洞的雙重零件</b></button>
+    <button class="lv" data-lv="3" data-go="3"><div class="ic" data-ic="circle:green,square:red"></div><div class="num">第三關</div><b>無輻射零件搶救</b></button>
+  </div>
+  <div class="row"><span id="cNow">目前沒有進行中的關卡</span><button id="cPause">全部暫停</button><button id="cEnd" class="ghost">結束本關</button></div>
+  <p id="cMsg"></p>
+  <h3>玩家（位置由孩子的手機判斷；判斷錯誤時可按按鈕修正）</h3>
+  <div class="clist" id="cList"></div>
+  <div class="tools"><button class="ghost" id="cSet">設定</button><button class="ghost" id="cHelp">操作說明</button><button class="ghost" id="cRep">團體報告</button><button class="ghost" id="cLocal">單機模式</button></div>
+</div></section>
+
+<section class="scr" id="sHome"><div class="card">
+  <h1 style="text-align:center;color:#ffe066;text-shadow:0 4px 0 #b3410e,0 8px 18px #000a">星際方舟號：補給品大搶救</h1>
+  <p class="note" style="text-align:center">單機模式：遊戲和控制列都在這台裝置上</p>
+  <div class="lvls">
+    <button class="lv" data-lv="1" data-local="1"><div class="ic" data-ic="battery:green,battery:red"></div><div class="num">第一關</div><b>能量電池大篩選</b></button>
+    <button class="lv" data-lv="2" data-local="2"><div class="ic" data-ic="circle:steel,square:steel"></div><div class="num">第二關</div><b>修復破洞的雙重零件</b></button>
+    <button class="lv" data-lv="3" data-local="3"><div class="ic" data-ic="circle:green,square:red"></div><div class="num">第三關</div><b>無輻射零件搶救</b></button>
+  </div>
+  <div class="tools"><button class="ghost" id="bToCtl">回治療師控制台</button><button class="ghost" id="bSet">設定</button><button class="ghost" id="bHelp">操作說明</button><button class="ghost" id="bRep0">治療師報告</button></div>
+</div></section>
+
+<section class="scr" id="sResult"><div class="card" style="text-align:center">
+  <h2 id="rsTitle">任務完成！</h2>
+  <div class="big" id="rsBig"></div>
+  <p id="rsLine" style="font-size:20px"></p>
+  <div class="row" style="justify-content:center"><button class="go" id="bNext"></button><button id="bRetry">再玩一次本關</button><button class="ghost" id="bRep1">治療師報告</button><button class="ghost" id="bBack2">回單機主畫面</button></div>
+</div></section>
+
+<section class="scr" id="sEnd"><div class="card" style="text-align:center">
+  <h1 style="color:var(--green)">任務大成功！</h1>
+  <div class="story" id="tEnd" style="text-align:left">任務大成功！所有的綠色安全物資都裝進倉庫，破洞也全部修好了！星際方舟號正式啟動返航引擎，謝謝各位小小太空見習生！</div>
+  <div class="row" style="justify-content:center"><button data-say="tEnd">朗讀</button><button class="go" id="bRep2">治療師報告</button><button class="ghost" id="bBack3">回單機主畫面</button></div>
+</div></section>
+
+<style>
+#sRep .card,#sSet .card,#sHelp .card{width:min(1040px,100%);user-select:text}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.st{background:#0c0b1d;border-radius:14px;padding:12px 14px}
+.st b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.st span{font-size:13px;color:var(--dim)}
+.scroll{overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#211e44}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.y{color:var(--green)}.x{color:var(--red)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 22px}
+.form label{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0c0b1d;padding:10px 14px;border-radius:12px;font-size:15px}
+.form input[type=number]{width:84px;font:16px inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#211e44;color:var(--ink);text-align:right}
+.form input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal)}
+#csvBox{width:100%;height:120px;margin-top:10px;display:none;background:#0c0b1d;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:13px monospace}
+.help li{margin-bottom:8px}
+kbd{background:#2b2856;border-radius:6px;padding:1px 8px;font-family:inherit;font-weight:700}
+</style>
+<section class="scr" id="sRep"><div class="card">
+  <h2>治療師報告</h2>
+  <p class="note" id="repWhen"></p>
+  <div id="repBody"></div>
+  <div class="row"><button class="go" id="bCsv">複製全部試次資料（CSV）</button><button class="ghost" id="bClear">清除紀錄</button><button class="ghost" id="bRepClose">關閉</button></div>
+  <textarea id="csvBox" readonly></textarea>
+</div></section>
+
+<section class="scr" id="sSet"><div class="card">
+  <h2>設定</h2>
+  <div class="form" id="setForm"></div>
+  <p class="note">設定只保存在這台裝置的瀏覽器中；按下關卡時會一起傳給大螢幕。</p>
+  <div class="row"><button class="go" id="bSetOk">完成</button><button class="ghost" id="bSetReset">恢復預設值</button></div>
+</div></section>
+
+<section class="scr" id="sHelp"><div class="card help">
+  <h2>操作說明</h2>
+  <ol>
+    <li>三種裝置：<b>遊戲大螢幕</b>（投影給大家看）、<b>玩家手機</b>（每個孩子一支）、<b>治療師控制台</b>（治療師的平板或手機）。</li>
+    <li>玩家用手機開啟遊戲、選頭像和暱稱後，手機就直接變成這個孩子的感應器。大螢幕的甲板上會出現他的頭像。</li>
+    <li>手機感應：按「啟動感應器」，把手機固定在孩子胸前口袋或臂套，按「開始校準」後請孩子站在中線往右跳一步。之後孩子往左或往右跳，手機會判斷「左邊／中間／右邊」，大螢幕上的頭像會跟著移動。</li>
+    <li>若手機或網頁環境不支援動作感應，可以直接點手機上的「左／中／右」，或由治療師在控制台按按鈕。</li>
+    <li>治療師在控制台按下關卡，大螢幕開始播放，甲板上會出現每位玩家的頭像，並跟著他的位置左右移動。補給品落地時，正確的那一邊亮綠燈、錯誤的那一邊亮紅燈；系統依每位玩家當下的位置分別記分，答對加 10 分。</li>
+    <li>預設每回合結束後，沒有使用動作感應的手機會自動回到「中間」；使用動作感應的手機以孩子實際移動為準。</li>
+    <li>掉落速度會隨關卡內答對的回合數逐漸加快（超過一半玩家答對算一回合答對），直到「最快掉落秒數」為止。</li>
+    <li>第二關：黃色警報燈閃爍代表目標形狀互換（圓形 ↔ 方形）。第三關：顏色規則優先，紅色的零件永遠不能拿。</li>
+    <li>「團體報告」可查看每位玩家各關的正確率、反應時間、轉換題與衝突題表現，並複製逐題資料貼到 Excel。</li>
+    <li>只有一台裝置時，可使用「單機模式」：遊戲和控制列都在同一個畫面，鍵盤 <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> 設定位置，<kbd>P</kbd> 暫停，<kbd>F</kbd> 全螢幕。</li>
+  </ol>
+  <div class="row"><button class="go" id="bHelpOk">了解</button></div>
+</div></section>
+
+<div id="cd"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LV={1:{name:'第一關 能量電池大篩選'},2:{name:'第二關 修復破洞的雙重零件'},3:{name:'第三關 無輻射零件搶救'}};
+const DEF={n1:12,n2:16,n3:20,f1:4.5,f2:4.5,f3:5,accel:5,fMin:1.5,pause:5,swMin:3,swMax:6,conflict:40,bothGreen:20,autoCenter:true,sound:true,volume:50,symbols:false,showTarget:false};
+const SET_UI=[['n1','第一關題數','n',4,40,1],['n2','第二關題數','n',4,40,1],['n3','第三關題數','n',4,40,1],['f1','第一關起始掉落秒數','n',1.5,12,.5],['f2','第二關起始掉落秒數','n',1.5,12,.5],['f3','第三關起始掉落秒數','n',1.5,12,.5],['accel','每答對一回合加快 %','n',0,30,1],['fMin','最快掉落秒數','n',0.8,10,.1],['pause','每次掉落之間暫停秒數','n',1,15,.5],['swMin','黃燈間隔（最少題）','n',2,15,1],['swMax','黃燈間隔（最多題）','n',2,20,1],['conflict','第三關衝突題比例 %','n',0,100,5],['bothGreen','第三關雙綠題比例 %','n',0,100,5],['volume','音量 %','n',0,100,10],['autoCenter','每回合後手機位置自動回中間','c'],['sound','音效','c'],['symbols','色覺輔助符號（綠✓ 紅✕）','c'],['showTarget','提示模式：顯示目前目標形狀','c']];
+let S={...DEF};try{Object.assign(S,JSON.parse(localStorage.getItem('ark-set')||'{}'))}catch(e){}
+let R={1:null,2:null,3:null},G=null,curLv=1,MODE='phone',RST='wait',PEERS=[],SCORE=0;
+const clean=t=>String(t??'').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠-⁯﻿]/g,'').trim().slice(0,8);
+const escH=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* ---------- 星空 ---------- */
+const cv=$('#stars'),cx=cv.getContext('2d');let stars=[];
+function sizeStars(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;stars=Array.from({length:160},()=>({x:Math.random(),y:Math.random()*.75,r:Math.random()*1.6+.3,p:Math.random()*6}))}
+const starRO=new ResizeObserver(sizeStars);starRO.observe(document.body);
+
+/* ---------- 圖片 ---------- */
+const NAV=6;
+function avatar(i){i=Math.max(0,Math.min(NAV-1,i|0));return `<svg viewBox="0 0 100 100"><image href="img/av${i}.webp" width="100" height="100"/></svg>`}
+function mark(c){if(!S.symbols||c==='steel')return'';return c==='green'?'<circle cx="80" cy="20" r="15" fill="#fff"/><path d="M72 20l6 6 10-12" stroke="#1d8a52" stroke-width="5" fill="none" stroke-linecap="round"/>':'<circle cx="80" cy="20" r="15" fill="#fff"/><path d="M73 13l14 14M87 13l-14 14" stroke="#c22" stroke-width="5" stroke-linecap="round"/>'}
+function art(shape,c){const m=mark(c);return `<div class="spr"><img src="img/${shape}_${c}.webp" alt="" draggable="false">${m?`<svg class="mk" viewBox="0 0 100 100">${m}</svg>`:''}</div>`}
+const NAME={battery:'電池',circle:'圓形',square:'方形'},CN={green:'綠',red:'紅',steel:'銀'};
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#ffd23f" stroke="#c99a12"/></svg>';
+
+/* ---------- 題目產生（同一個種子在每台裝置產生相同題目） ---------- */
+let RNG=Math.random;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=(a,b)=>a+Math.floor(RNG()*(b-a+1)),pick=a=>a[Math.floor(RNG()*a.length)];
+function genTrials(lv){const n=S['n'+lv],out=[];let tgt='circle',next=rnd(S.swMin,Math.max(S.swMin,S.swMax)),run=0,lastSide='';
+ for(let i=0;i<n;i++){let sw=false;
+  if(lv>1&&i>0&&i===next){sw=true;tgt=tgt==='circle'?'square':'circle';next+=rnd(S.swMin,Math.max(S.swMin,S.swMax))}
+  let t,tries=0;do{t=make(lv,tgt);tries++}while(tries<8&&t.ans===lastSide&&run>=2);
+  run=t.ans===lastSide?run+1:1;lastSide=t.ans;t.sw=sw;t.tgt=lv>1?tgt:'';out.push(t)}
+ return out}
+function make(lv,tgt){const side=pick(['left','right']),oth=side==='left'?'right':'left',it={};
+ if(lv===1){it[side]={s:'battery',c:'green'};it[oth]={s:'battery',c:'red'};return{it,ans:side,kind:'一般'}}
+ const other=tgt==='circle'?'square':'circle';
+ if(lv===2){it[side]={s:tgt,c:'steel'};it[oth]={s:other,c:'steel'};return{it,ans:side,kind:'一般'}}
+ const r=RNG()*100;
+ if(r<S.conflict){it[side]={s:tgt,c:'red'};it[oth]={s:other,c:'green'};return{it,ans:oth,kind:'衝突'}}
+ if(r<S.conflict+S.bothGreen){it[side]={s:tgt,c:'green'};it[oth]={s:other,c:'green'};return{it,ans:side,kind:'雙綠'}}
+ it[side]={s:tgt,c:'green'};it[oth]={s:other,c:'red'};return{it,ans:side,kind:'一致'}}
+
+/* ---------- 聲音、朗讀 ---------- */
+let AC=null;
+function tone(f,d,type='sine',v=.25,when=0){if(!S.sound)return;try{AC=AC||new AudioContext();const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*S.volume/100,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+const sfx={ok(){tone(660,.18);tone(880,.22,'sine',.25,.12);tone(1320,.3,'sine',.18,.24)},no(){tone(240,.35,'triangle',.22)},alarm(){for(let i=0;i<4;i++)tone(760,.2,'square',.06,i*.5)},tick(){tone(520,.06,'sine',.12)}};
+function say(txt){try{const ss=speechSynthesis;ss.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='zh-TW';u.rate=.95;const v=ss.getVoices().find(v=>/zh[-_]TW/i.test(v.lang))||ss.getVoices().find(v=>/^zh/i.test(v.lang));if(v)u.voice=v;ss.speak(u)}catch(e){}}
+function hush(){try{speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- 畫面切換 ---------- */
+let barHidden=false;
+function show(id){$$('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
+ $('#bar').classList.toggle('hide',!!id||!G||barHidden||MODE!=='local');
+ document.body.classList.toggle('showpl',MODE==='screen'&&!!G&&!id);
+ document.body.classList.toggle('m-screen',MODE==='screen')}
+function resetStage(){$('#lvname').textContent='';$('#target').textContent='';$('#prog').innerHTML='';$('#msg').textContent='';['#itL','#itR'].forEach(s=>$(s).className='item');$('#alarm').classList.remove('on');zones();setMarker('center')}
+
+/* ---------- 遊戲引擎（單機模式與大螢幕共用） ---------- */
+let cdIv=null,lobbyT=null;
+function stopCd(){clearInterval(cdIv);$('#cd').style.display='none'}
+function countdown(cb){const el=$('#cd');let n=3;el.style.display='flex';el.textContent=n;sfx.tick();
+ cdIv=setInterval(()=>{n--;if(n>0){el.textContent=n;sfx.tick()}else{stopCd();cb()}},800)}
+function applyCfg(c){for(const [k,,t,mn,mx] of SET_UI){if(!(k in c)||k==='sound'||k==='volume')continue;if(t==='n'){const v=+c[k];if(isFinite(v))S[k]=Math.min(mx,Math.max(mn,v))}else S[k]=!!c[k]}}
+function startLevel(lv,seed,cfg){hush();curLv=lv;stopCd();clearTimeout(lobbyT);
+ if(cfg)applyCfg(cfg);RNG=seed!=null?mulberry(seed):Math.random;const tr=genTrials(lv);RNG=Math.random;
+ G={lv,tr,i:-1,pos:'center',paused:false,log:[],phase:null,start:new Date(),okRounds:0,pp:{}};
+ resetStage();$('#lvname').textContent=LV[lv].name;$('#prog').innerHTML=tr.map(()=>'<i></i>').join('');
+ show(null);pushPresence();renderAll();const g=G;countdown(()=>{if(G===g)nextTrial()})}
+function setPhase(name,dur){G.phase={name,t:0,dur}}
+function nextTrial(){G.i++;if(G.i>=G.tr.length)return endLevel();pushPresence();
+ $$('#prog i').forEach((e,k)=>e.classList.toggle('now',k===G.i));
+ const t=G.tr[G.i];$('#msg').textContent='';
+ if(t.sw){$('#alarm').classList.add('on');sfx.alarm();setPhase('alarm',2200)}else beginFall()}
+function beginFall(){const t=G.tr[G.i];$('#alarm').classList.remove('on');zones();
+ if(MODE==='local'&&S.autoCenter)setPos('center',true);
+ $('#target').textContent=S.showTarget&&t.tgt?'目前目標：'+NAME[t.tgt]+'（提示模式）':'';
+ ['left','right'].forEach(sd=>{const el=sd==='left'?$('#itL'):$('#itR'),o=t.it[sd];el.innerHTML=art(o.s,o.c);el.className='item show';el.style.left=sd==='left'?'25%':'75%'});
+ G.rec={first:null,changes:0};G.pp={};for(const it of playerItems())G.pp[it.peer]={last:it.sp,first:null,changes:0};
+ G.fall=fallMs();setPhase('fall',G.fall);place(0)}
+function fallMs(){const base=S['f'+G.lv]*1000,ok=MODE==='local'?G.log.filter(r=>r.ok).length:G.okRounds;return Math.round(Math.max(Math.min(base,S.fMin*1000),base*Math.pow(1-S.accel/100,ok)))}
+function place(p){const H=innerHeight,sz=Math.min(H*.19,innerWidth*.17),y0=-sz,y1=H*.72-sz*.92,e=p*.55+p*p*.45,y=y0+(y1-y0)*e;
+ ['#itL','#itR'].forEach(s=>{const el=$(s);el.style.setProperty('--sz',sz+'px');const tf=`translateY(${y}px)`;el.style.setProperty('--tf',tf);el.style.transform=tf})}
+function trialRec(t,resp,first,changes){const pc=resp==='center'?'':t.it[resp].c,ps=resp==='center'?'':t.it[resp].s;
+ return{lv:G.lv,n:G.i+1,tgt:t.tgt,ans:t.ans,kind:t.kind,sw:t.sw,resp,ok:resp===t.ans,rt:first==null?null:Math.round(first),changes,fall:G.fall,pickedC:pc,pickedS:ps}}
+function resolve(){const t=G.tr[G.i];let good;
+ const elOk=t.ans==='left'?$('#itL'):$('#itR'),elNo=t.ans==='left'?$('#itR'):$('#itL');
+ if(MODE==='local'){const r=trialRec(t,G.pos,G.rec.first,G.rec.changes);G.log.push(r);good=r.ok}
+ else{const items=playerItems(),list={};let k=0;
+  for(const it of items){const pp=G.pp[it.peer]||{first:null,changes:0};const r=trialRec(t,it.sp,pp.first,pp.changes);if(r.ok)k++;list[it.peer]=packTrial(r)}
+  good=items.length>0&&k*2>items.length;if(good)G.okRounds++;
+  if(isJudge())NET.emit('res',{lv:G.lv,n:G.i+1,total:G.tr.length,list}).catch(()=>{})}
+ // 不看玩家對錯：正確那一邊亮綠燈、錯誤那一邊亮紅燈
+ zones(t.ans,'ok',t.ans==='left'?'right':'left','bad');$('#msg').textContent='';
+ elOk.classList.add('got');elNo.classList.add('lost');sfx.ok();
+ const dot=$$('#prog i')[G.i];if(dot)dot.classList.add(good?'ok':'no');
+ setPhase('feedback',1500)}
+function afterFeedback(){['#itL','#itR'].forEach(s=>$(s).className='item');zones();
+ const more=G.i+1<G.tr.length;$('#msg').innerHTML=more?'<span style="color:var(--teal);font-size:.7em">回到感應線上</span>':'';
+ if(MODE==='screen'&&more&&S.autoCenter&&isJudge())NET.emit('ctr',{}).catch(()=>{});
+ setPhase('gap',Math.max(300,S.pause*1000-1500))}
+function endLevel(){stopCd();if(!G)return;const lv=G.lv,log=G.log,okN=log.filter(r=>r.ok).length;if(MODE==='local'&&log.length)R[lv]={log};
+ const mode=MODE;G=null;resetStage();pushPresence();renderAll();
+ if(mode==='screen'){show(null);$('#msg').innerHTML='<span style="color:var(--green)">任務完成！</span>';lobbyT=setTimeout(()=>{if(!G){$('#msg').textContent='';show('sLobby')}},3500);return}
+ if(mode!=='local')return;
+ $('#rsTitle').textContent=LV[lv].name+'　完成！';$('#rsBig').textContent=okN+' / '+log.length;
+ $('#rsLine').textContent=lv===1?'個充滿電的安全電池送進倉庫！':lv===2?'個零件成功修補船身！':'個無輻射零件安全回收！';
+ $('#bNext').textContent=lv<3?'前往第'+'一二三'[lv]+'關':'返航！';$('#bNext').onclick=()=>lv<3?startLevel(lv+1):(show('sEnd'),say($('#tEnd').textContent));
+ $('#bRetry').onclick=()=>startLevel(lv);show('sResult')}
+function setMarker(p){$('#astro').style.left=p==='left'?'25%':p==='right'?'75%':'50%';$$('#bar .pos').forEach(b=>b.classList.toggle('on',b.dataset.p===p))}
+function setPos(p,silent){if(!G){setMarker(p);return}
+ if(p!==G.pos&&G.phase&&G.phase.name==='fall'&&!silent){G.rec.changes++;if(G.rec.first==null&&p!=='center')G.rec.first=G.phase.t}
+ G.pos=p;setMarker(p)}
+function zones(side,cls,side2,cls2){const c=sd=>sd===side?' '+cls:sd===side2?' '+cls2:'';$('#zL').className='zone l'+c('left');$('#zR').className='zone r'+c('right')}
+function setPause(p){if(G&&G.paused!==!!p)togglePause()}
+function togglePause(){if(!G)return;G.paused=!G.paused;$('#pTxt').textContent=G.paused?'繼續':'暫停';$('#msg').innerHTML=G.paused?'<span style="color:var(--yellow)">暫停中</span>':'';$('#alarm').style.animationPlayState=G.paused?'paused':'running'}
+let last=performance.now();
+function loop(now){const dt=Math.min(100,now-last);last=now;
+ cx.clearRect(0,0,cv.width,cv.height);const W=cv.width,H=cv.height;
+ for(const s of stars){s.p+=dt*.0015;cx.globalAlpha=.45+.45*Math.sin(s.p);cx.fillStyle='#fff';cx.beginPath();cx.arc(s.x*W,s.y*H,s.r*devicePixelRatio,0,7);cx.fill()}
+ cx.globalAlpha=1;
+ if(G&&G.phase&&!G.paused){const P=G.phase;P.t+=dt;
+  if(P.name==='fall')place(Math.min(1,P.t/P.dur));
+  if(P.t>=P.dur){if(P.name==='alarm')beginFall();else if(P.name==='fall')resolve();else if(P.name==='feedback')afterFeedback();else if(P.name==='gap')nextTrial()}}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---------- 紀錄壓縮（手機回傳給治療師報告） ---------- */
+const RC={left:'L',right:'R',center:'C'},RD={L:'left',R:'right',C:'center'},KC={'一般':'n','衝突':'c','一致':'y','雙綠':'g'},KD={n:'一般',c:'衝突',y:'一致',g:'雙綠'},
+ CC={green:'g',red:'r',steel:'s'},CD={g:'green',r:'red',s:'steel'},SC={circle:'c',square:'s',battery:'b'},SDc={c:'circle',s:'square',b:'battery'};
+const packTrial=r=>`${r.ok?1:0}${RC[r.resp]}${RC[r.ans]}${KC[r.kind]||'n'}${r.sw?1:0}${SC[r.tgt]||'-'}${CC[r.pickedC]||'-'}${SC[r.pickedS]||'-'},${r.rt??''},${Math.round(r.fall/100)},${r.changes}`;
+function unpackTrial(lv,n,t){const [f,rt,fa,ch]=String(t).split(',');if(!f||f.length<8)return null;
+ return{lv,n,ok:f[0]==='1',resp:RD[f[1]]||'center',ans:RD[f[2]]||'left',kind:KD[f[3]]||'一般',sw:f[4]==='1',tgt:SDc[f[5]]||'',pickedC:CD[f[6]]||'',pickedS:SDc[f[7]]||'',rt:rt===''||rt==null||isNaN(+rt)?null:+rt,fall:(+fa||0)*100,changes:+ch||0}}
+function packRec(){const o={};for(const l of[1,2,3])if(R[l]&&R[l].log.length)o[l]=R[l].log.map(packTrial).join('|');return JSON.stringify(o).length<2600?o:{}}
+function unpackRec(lv,str){return String(str||'').split('|').filter(Boolean).slice(0,40).map((t,i)=>unpackTrial(lv,i+1,t)).filter(Boolean)}
+
+/* ---------- 報告 ---------- */
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—',avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length)+' ms':'—';
+function stats(log){const ok=log.filter(r=>r.ok),rts=ok.map(r=>r.rt).filter(v=>v!=null),sw=log.filter(r=>r.sw),
+ o={'正確率':[pct(ok.length,log.length),ok.length+'/'+log.length+' 題'],'平均反應時間':[avg(rts),'僅計答對題'],'未移動':[log.filter(r=>r.resp==='center').length,'題停在中線'],'途中改變位置':[log.filter(r=>r.changes>1).length,'題']};
+ if(log[0].lv>1){o['黃燈後首題正確率']=[pct(sw.filter(r=>r.ok).length,sw.length),sw.length+' 次轉換'];
+  o['固著錯誤']=[log.filter(r=>!r.ok&&r.resp!=='center'&&r.tgt&&r.pickedS&&r.pickedS!==r.tgt&&r.kind!=='衝突').length,'選了舊目標形狀']}
+ if(log[0].lv===3){for(const k of['一致','衝突','雙綠']){const a=log.filter(r=>r.kind===k);o[k+'題正確率']=[pct(a.filter(r=>r.ok).length,a.length),a.length+' 題']}
+  o['拿到紅色零件']=[log.filter(r=>r.pickedC==='red').length,'次（顏色規則錯誤）']}
+ if(log[0].lv===1)o['拿到紅色電池']=[log.filter(r=>r.pickedC==='red').length,'次（抑制錯誤）'];
+ return o}
+const SD={left:'左',right:'右',center:'中線'},pdesc=r=>r.pickedC?CN[r.pickedC]+(r.pickedS==='battery'?'電池':NAME[r.pickedS]||''):'—';
+let GROUPS=[],TEAM=false,repBack='sHome',back='sHome';
+function openReport(groups,team){TEAM=!!team;GROUPS=groups||[1,2,3].filter(l=>R[l]).map(l=>({who:'',lv:l,log:R[l].log}));
+ $('#bClear').style.display=TEAM?'none':'';
+ $('#repWhen').textContent=GROUPS.length?(TEAM?'各玩家手機回傳的紀錄（玩家重新整理頁面後會清空），請先複製資料。':'本次開啟頁面後的紀錄；重新整理頁面後紀錄會清空，請先複製資料。'):'';
+ $('#repBody').innerHTML=GROUPS.length?GROUPS.map(({who,lv:l,log})=>{const st=stats(log);
+  return `<h3>${who?escH(who)+'・':''}${LV[l].name}</h3><div class="stats">${Object.entries(st).map(([k,[v,s]])=>`<div class="st"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join('')}</div>
+  <h3 style="font-size:15px;color:var(--dim)">逐題紀錄</h3><div class="scroll"><table><thead><tr><th>題</th><th>目標</th><th>題型</th><th>正解</th><th>反應</th><th>選到</th><th>結果</th><th>反應時間</th><th>改變次數</th><th>掉落秒數</th></tr></thead><tbody>${log.map(r=>`<tr><td class="n">${r.n}</td><td>${r.tgt?NAME[r.tgt]:'綠色'}${r.sw?' ⚠':''}</td><td>${r.kind}${r.sw?'・轉換':''}</td><td>${SD[r.ans]}</td><td>${SD[r.resp]}</td><td>${pdesc(r)}</td><td class="${r.ok?'y':'x'}">${r.ok?'正確':'錯誤'}</td><td class="n">${r.rt==null?'—':r.rt+' ms'}</td><td class="n">${r.changes}</td><td class="n">${(r.fall/1000).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`}).join('')
+  +'<p class="note">⚠ 表示該題前出現黃色警報燈（目標轉換）。固著錯誤：轉換後仍選擇舊目標形狀（第三關排除衝突題）。</p>'
+  :(TEAM?'<p>目前沒有玩家回傳紀錄。玩家完成回合後，這裡會顯示每位玩家的表現。</p>':'<p>目前還沒有遊戲紀錄。</p>');
+ $('#csvBox').style.display='none';show('sRep')}
+function csv(){const rows=[['玩家','關卡','題號','目標形狀','題型','黃燈轉換','正確位置','個案位置','選到','結果','反應時間ms','改變次數','掉落秒數']];
+ for(const g of GROUPS)for(const r of g.log)rows.push([String(g.who).replace(/[,\n\r"]/g,' '),g.lv,r.n,r.tgt?NAME[r.tgt]:'',r.kind,r.sw?'是':'',SD[r.ans],SD[r.resp],pdesc(r),r.ok?'正確':'錯誤',r.rt??'',r.changes,(r.fall/1000).toFixed(2)]);
+ return rows.map(r=>r.join(',')).join('\n')}
+
+/* ---------- 設定 ---------- */
+function buildSet(){$('#setForm').innerHTML=SET_UI.map(([k,l,t,mn,mx,st])=>t==='n'?`<label>${l}<input type="number" id="s_${k}" min="${mn}" max="${mx}" step="${st}" value="${S[k]}"></label>`:`<label>${l}<input type="checkbox" id="s_${k}" ${S[k]?'checked':''}></label>`).join('')}
+function saveSet(){for(const [k,,t,mn,mx] of SET_UI){const el=$('#s_'+k);if(t==='n'){let v=parseFloat(el.value);if(isNaN(v))v=DEF[k];S[k]=Math.min(mx,Math.max(mn,v))}else S[k]=el.checked}
+ try{localStorage.setItem('ark-set',JSON.stringify(S))}catch(e){}}
+
+/* ---------- 暱稱與頭像 ---------- */
+let ME=null;try{const o=JSON.parse(localStorage.getItem('ark-me')||'null');if(o&&clean(o.nick))ME={nick:clean(o.nick),av:((o.av|0)%NAV+NAV)%NAV}}catch(e){}
+let selAv=ME?ME.av:Math.floor(Math.random()*NAV);
+function openProfile(){$('#avs').innerHTML=Array.from({length:NAV},(_,i)=>`<button class="av${i===selAv?' sel':''}" data-av="${i}" aria-label="頭像 ${i+1}">${avatar(i)}</button>`).join('');
+ $$('#avs .av').forEach(b=>b.onclick=()=>{selAv=+b.dataset.av;$$('#avs .av').forEach(x=>x.classList.toggle('sel',x===b))});
+ $('#nick').value=ME?ME.nick:'';$('#nickErr').textContent='';show('sProfile');setTimeout(()=>$('#nick').focus(),50)}
+function saveProfile(){const n=clean($('#nick').value);if(!n){$('#nickErr').textContent='請先輸入暱稱喔！';return}
+ ME={nick:n,av:selAv};try{localStorage.setItem('ark-me',JSON.stringify(ME))}catch(e){}
+ pushPresence();renderAll();show('sPhone');phRender();snRender()}
+
+/* ---------- 在線玩家 ---------- */
+const myPeer=()=>(PEERS.find(p=>p.sameTab)||{}).peer;
+function playerItems(){const items=PEERS.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.role==='p'&&clean(p.presence.nick)).map(p=>{const pr=p.presence;
+ return{peer:p.peer,me:p.sameTab,nick:clean(pr.nick),av:((pr.av|0)%NAV+NAV)%NAV,sc:Math.max(0,Math.min(99999,pr.sc|0)),sp:['left','right','center'].includes(pr.sp)?pr.sp:'center',
+  sens:!!pr.sens,lv:Math.max(0,Math.min(3,pr.lv|0)),prog:Array.isArray(pr.prog)?pr.prog.map(x=>x|0):null,rec:pr.rec&&typeof pr.rec==='object'?pr.rec:{}}});
+ return items.sort((a,b)=>b.sc-a.sc||a.nick.localeCompare(b.nick))}
+const screens=()=>PEERS.filter(p=>p.presence&&p.presence.role==='d').map(p=>p.peer).sort();
+const isJudge=()=>MODE==='screen'&&screens()[0]===myPeer();
+const hasRole=r=>PEERS.some(p=>p.presence&&p.presence.role===r&&!p.sameTab);
+function statusText(n,who){if(RST==='off')return'多人連線未開啟';if(RST!=='on')return'連線中…';
+ let t=n?'同時在線 '+n+' 位玩家':'目前沒有玩家在線上';if(who==='screen'&&hasRole('t'))t+='・指揮官已上線';return t}
+const lvTxt=l=>'第'+'一二三'[l-1]+'關中';
+function crewEl(peer){return $$('#crew .cm').find(e=>e.dataset.peer===peer)}
+function renderCrew(){const items=playerItems(),box=$('#crew'),seen=new Set();
+ const groups={left:[],center:[],right:[]};items.forEach(it=>groups[it.sp].push(it));
+ const cs=Math.max(60,Math.min(130,innerWidth/(items.length*1.5+2.5),innerHeight*.17));box.style.setProperty('--cs',cs+'px');
+ for(const [side,arr] of Object.entries(groups))arr.forEach((it,i)=>{seen.add(it.peer);let el=crewEl(it.peer);
+  if(!el){el=document.createElement('div');el.className='cm';el.dataset.peer=it.peer;el.innerHTML=avatar(it.av)+'<span></span>';box.appendChild(el)}
+  el.querySelector('span').textContent=it.nick;if(el.dataset.side&&el.dataset.side!==side){el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop')}el.dataset.side=side;const base={left:25,center:50,right:75}[side];const off=(i-(arr.length-1)/2)*(cs*1.08)/innerWidth*100;
+  el.style.left=`calc(${base+off}%)`});
+ $$('#crew .cm').forEach(e=>{if(!seen.has(e.dataset.peer))e.remove()})}
+function renderAll(){const items=playerItems();
+ // 大螢幕：右上角
+ const box=$('#players');box.textContent='';
+ const st=document.createElement('div');st.className='rst '+RST;st.textContent=statusText(items.length,'screen');box.appendChild(st);
+ items.slice(0,10).forEach(it=>{const d=document.createElement('div');d.className='pl';d.innerHTML=avatar(it.av);
+  const sp=document.createElement('span');sp.textContent=it.nick;const sc=document.createElement('b');sc.className='sc';sc.innerHTML=STAR;sc.append(it.sc+' 分');d.append(sp,sc);box.appendChild(d)});
+ if(items.length>10){const m=document.createElement('div');m.className='pl more';m.textContent='+'+(items.length-10);box.appendChild(m)}
+ // 大螢幕：大廳
+ const ls=$('#lStat');ls.textContent=statusText(items.length,'screen');ls.className='lstat'+(RST==='off'?' off':'');
+ const lg=$('#lGrid');lg.textContent='';
+ items.forEach(it=>{const d=document.createElement('div');d.className='lp';d.innerHTML=avatar(it.av).replace('<svg','<svg class="a"');
+  const b=document.createElement('b');b.textContent=it.nick;const i=document.createElement('i');i.innerHTML=STAR;i.append(it.sc+' 分');d.append(b,i);lg.appendChild(d)});
+ if(MODE==='screen')renderCrew();
+ // 治療師控制台
+ const cs=$('#cStat');cs.textContent=statusText(items.length)+(RST==='on'?(screens().length?'・大螢幕已連線':'・大螢幕未連線'):'');cs.className='lstat'+(RST==='off'?' off':'');
+ const cl=$('#cList');cl.textContent='';
+ if(!items.length){const p=document.createElement('p');p.className='note';p.textContent=RST==='off'?'多人連線未開啟：只有一台裝置時，請使用「單機模式」。':'孩子用手機開啟遊戲並選好頭像後，會出現在這裡。';cl.appendChild(p)}
+ items.forEach(it=>{const r=document.createElement('div');r.className='crow';r.innerHTML=avatar(it.av).replace('<svg','<svg class="a"');
+  const w=document.createElement('div');w.className='who';const b=document.createElement('b');b.textContent=it.nick;const sp=document.createElement('span');
+  sp.textContent=it.sc+' 分・'+(it.lv?lvTxt(it.lv)+(it.prog?'（第 '+it.prog[0]+' / '+it.prog[1]+' 題）':''):'等待中')+(it.sens?'・手機感應中':'・手動');w.append(b,sp);r.appendChild(w);
+  const pp=document.createElement('div');pp.className='pp';
+  for(const [p,t] of [['left','左'],['center','中'],['right','右']]){const bt=document.createElement('button');bt.dataset.p=p;bt.dataset.peer=it.peer;bt.textContent=t;if(it.sp===p)bt.classList.add('on');pp.appendChild(bt)}
+  r.appendChild(pp);cl.appendChild(r)});
+ if(MODE==='phone')phRender()}
+
+/* ---------- 送出自己的狀態 ---------- */
+const PH={lv:0,n:0,total:0};
+function pushPresence(){const z={nick:null,av:null,sc:null,sp:null,sens:null,lv:null,prog:null,rec:null};
+ if(MODE==='therapist'||MODE==='local')return NET.presence({...z,role:'t'});
+ if(MODE==='screen')return NET.presence({...z,role:'d',lv:G?G.lv:0});
+ if(MODE!=='phone'||!ME)return NET.presence({...z,role:null});
+ NET.presence({role:'p',nick:ME.nick,av:ME.av,sc:SCORE,sp:SN.state,sens:SN.on&&SN.d&&SN.live?1:0,lv:PH.lv,prog:PH.lv&&PH.total?[PH.n,PH.total]:null,rec:packRec()})}
+
+/* ---------- 玩家手機（＝感應器） ---------- */
+const SN={state:'center',d:null,g:[0,0,9.8],thr:3,ref:800,cal:false,calStart:0,last:0,on:false,live:false,wl:null,noEvT:null,err:''};
+try{const o=JSON.parse(localStorage.getItem('ark-sensor')||'null');if(o){if(Array.isArray(o.d)&&o.d.length===3)SN.d=o.d;if(o.thr)SN.thr=+o.thr||3}}catch(e){}
+const nrm=v=>Math.hypot(v[0],v[1],v[2]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function snSave(){try{localStorage.setItem('ark-sensor',JSON.stringify({d:SN.d,thr:SN.thr}))}catch(e){}}
+function snMotion(e){const ag=e.accelerationIncludingGravity;if(!ag||ag.x==null)return;
+ if(!SN.live){SN.live=true;clearTimeout(SN.noEvT);snRender();pushPresence()}
+ const k=.92;SN.g=[SN.g[0]*k+ag.x*(1-k),SN.g[1]*k+ag.y*(1-k),SN.g[2]*k+ag.z*(1-k)];
+ const la=e.acceleration&&e.acceleration.x!=null?[e.acceleration.x,e.acceleration.y,e.acceleration.z]:[ag.x-SN.g[0],ag.y-SN.g[1],ag.z-SN.g[2]];
+ const gn=nrm(SN.g)||1,gu=SN.g.map(v=>v/gn),vd=dot(la,gu),h=[la[0]-vd*gu[0],la[1]-vd*gu[1],la[2]-vd*gu[2]],now=performance.now();
+ if(SN.cal){const m=nrm(h);if(now-SN.calStart>300&&m>SN.thr){SN.d=h.map(v=>v/m);SN.cal=false;SN.last=now;snSave();snSet('center',true);SN.err='';snRender();pushPresence()}
+  else if(now-SN.calStart>6000){SN.cal=false;SN.err='沒有偵測到明顯的移動，請再試一次（跳大步一點，或調高靈敏度）。';snRender()}return}
+ if(!SN.d)return;const sv=dot(h,SN.d),mi=$('#snMeter i');
+ if(mi){const w=Math.min(50,Math.abs(sv)/(SN.thr*2)*50);mi.style.width=w+'%';mi.style.left=sv>=0?'50%':(50-w)+'%'}
+ if(now-SN.last<SN.ref||Math.abs(sv)<SN.thr)return;SN.last=now;
+ const dir=sv>0?'right':'left';snSet(SN.state==='center'?dir:SN.state===dir?dir:'center')}
+function snSet(p,silent){p=['left','right','center'].includes(p)?p:'center';const ch=p!==SN.state;SN.state=p;pushPresence();
+ const big=$('#snBig');big.className='snbig '+p;big.textContent={left:'左邊',center:'中間',right:'右邊'}[p];
+ $$('.pbtns button').forEach(b=>b.classList.toggle('on',b.dataset.pp===p));
+ if(ch&&!silent)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+async function snStart(){SN.err='';
+ if(!window.isSecureContext){SN.err='動作感應需要用 https 網址開啟。請改用下方的「左／中／右」按鈕。';snRender();return}
+ try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted'){SN.err='沒有取得動作感應權限。請在瀏覽器設定中允許「動作與方向」，或改用下方按鈕。';snRender();return}}}
+ catch(e){SN.err='這個環境不允許讀取動作感應。請改用下方的「左／中／右」按鈕。';snRender();return}
+ if(!SN.on){addEventListener('devicemotion',snMotion);SN.on=true}
+ clearTimeout(SN.noEvT);SN.noEvT=setTimeout(()=>{if(!SN.live){SN.err='讀不到這支手機的動作感應（可能是瀏覽器或網頁環境不支援）。請改用下方的「左／中／右」按鈕。';snRender()}},2500);
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>SN.wl=w,()=>{})}catch(e){}
+ snRender();pushPresence()}
+function snStop(){if(SN.on){removeEventListener('devicemotion',snMotion);SN.on=false}SN.live=false;clearTimeout(SN.noEvT);try{SN.wl&&SN.wl.release()}catch(e){}SN.wl=null;SN.cal=false}
+function snRender(){const B=$('#snBox');if(!B)return;B.textContent='';
+ const add=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;B.appendChild(e);return e};
+ if(SN.err)add('p','sninfo',SN.err).style.color='var(--yellow)';
+ const row=()=>add('div','snrow'),btn=(r,t,f,c)=>{const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=f;r.appendChild(b);return b};
+ $('#snMeter').style.display=SN.on&&SN.d&&SN.live?'':'none';
+ if(!SN.on){add('p','sninfo','把手機放在孩子胸前口袋或臂套，就能用跳的來移動。');btn(row(),'啟動感應器',snStart,'go');return}
+ if(SN.cal){add('p','sninfo','請孩子站在中線上，現在往「右邊」跳一步！').style.color='#ffe066';return}
+ if(!SN.d){add('p','sninfo','校準：請孩子站在中線上，按下按鈕後往「右邊」跳一步。');btn(row(),'開始校準',()=>{SN.cal=true;SN.calStart=performance.now();SN.err='';snRender()},'go');return}
+ add('p','sninfo',SN.live?'感應中：往左或往右跳，位置會自動更新。':'等待動作感應…');
+ const lab=add('label','sninfo','靈敏度');const r=document.createElement('input');r.type='range';r.className='snrange';r.min='1.5';r.max='6';r.step='0.5';r.value=String(7.5-SN.thr);
+ r.oninput=()=>{SN.thr=7.5-(+r.value);snSave()};lab.appendChild(r);
+ const rw=row();btn(rw,'重新校準',()=>{SN.d=null;snSave();snRender();pushPresence()},'ghost');btn(rw,'關閉感應器',()=>{snStop();snRender();pushPresence()},'ghost')}
+function phRender(){if(!ME)return;const me=$('#phMe');me.innerHTML=avatar(ME.av);const b=document.createElement('b');b.textContent=ME.nick;me.appendChild(b);
+ $('#phScore').textContent=SCORE+' 分';
+ const scr=screens().length>0;$('#phStat').textContent=RST==='off'?'多人連線未開啟':RST!=='on'?'連線中…':
+  (PH.lv?LV[PH.lv].name+(PH.total?'　第 '+PH.n+' / '+PH.total+' 題':''):(scr?'大螢幕已連線，等待任務開始':'等待大螢幕連線'));
+ $$('.pbtns button').forEach(b=>b.classList.toggle('on',b.dataset.pp===SN.state))}
+let fbT=null;
+function phFeedback(ok){const f=$('#phFb');f.innerHTML=ok?'<span style="color:var(--green)">接到了！+10</span>':'<span style="color:var(--dim)">下一個再加油！</span>';
+ clearTimeout(fbT);fbT=setTimeout(()=>f.textContent='',1800);try{navigator.vibrate&&navigator.vibrate(ok?[60,60,60]:200)}catch(e){}}
+
+/* ---------- 治療師控制 ---------- */
+const CT={lv:0,paused:false};
+function cMsg(t){$('#cMsg').textContent=t||''}
+function ctlEmit(topic,data){return NET.emit(topic,data).then(()=>{cMsg('');return true},e=>{cMsg(e&&e.code==='not_permitted'?'只有遊戲的擁有者或編輯者可以下達任務。':RST!=='on'?'多人連線未開啟，無法傳送。只有一台裝置時請使用「單機模式」。':'傳送失敗，請稍後再試。');return false})}
+function ctlNow(){$('#cNow').textContent=CT.lv?LV[CT.lv].name+(CT.paused?'（暫停中）':'（進行中）'):'目前沒有進行中的關卡';$('#cPause').textContent=CT.paused?'全部繼續':'全部暫停'}
+$$('#sCtl [data-go]').forEach(b=>b.onclick=()=>{const lv=+b.dataset.go,cfg={};for(const [k] of SET_UI)cfg[k]=S[k];
+ if(RST==='on'&&!screens().length)cMsg('提醒：目前沒有「遊戲大螢幕」在線上，請先在投影的電腦開啟大螢幕。');
+ ctlEmit('start',{lv,seed:Math.floor(Math.random()*2**31),cfg}).then(ok=>{if(ok){CT.lv=lv;CT.paused=false;ctlNow()}})});
+$('#cPause').onclick=()=>{if(!CT.lv)return;const p=!CT.paused;ctlEmit('pause',{p}).then(ok=>{if(ok){CT.paused=p;ctlNow()}})};
+$('#cEnd').onclick=()=>ctlEmit('end',{}).then(ok=>{if(ok){CT.lv=0;CT.paused=false;ctlNow()}});
+$('#cList').addEventListener('click',e=>{const b=e.target.closest('button[data-peer]');if(b)ctlEmit('pos',{to:b.dataset.peer,p:b.dataset.p})});
+$('#cSet').onclick=()=>{back='sCtl';buildSet();show('sSet')};
+$('#cHelp').onclick=()=>{back='sCtl';show('sHelp')};
+$('#cRep').onclick=()=>{repBack='sCtl';const g=[];for(const it of playerItems())for(const l of[1,2,3])if(it.rec[l]){const log=unpackRec(l,it.rec[l]);if(log.length)g.push({who:it.nick,lv:l,log})}openReport(g,true)};
+$('#cLocal').onclick=()=>{MODE='local';pushPresence();show('sHome')};
+$('#bToCtl').onclick=()=>{hush();stopCd();G=null;resetStage();setRole('therapist')};
+
+/* ---------- 身分 ---------- */
+function setRole(r){if(MODE==='phone'&&r!=='phone')snStop();if(G&&MODE==='screen'){G=null;resetStage()}
+ MODE=['therapist','screen','phone'].includes(r)?r:'phone';
+ if(MODE==='therapist'){show('sCtl');ctlNow()}else if(MODE==='screen'){show('sLobby')}else{if(!ME)openProfile();else{show('sPhone');phRender();snRender()}}
+ pushPresence();renderAll()}
+$$('[data-role]').forEach(b=>b.onclick=()=>setRole(b.dataset.role));
+$$('[data-back]').forEach(b=>b.onclick=()=>{if(MODE==='phone')snStop();hush();stopCd();clearTimeout(lobbyT);if(G){G=null;resetStage()}MODE='none';pushPresence();show('sRole')});
+$$('.pbtns button').forEach(b=>b.onclick=()=>snSet(b.dataset.pp));
+$('#phMe').onclick=()=>{if(!PH.lv)openProfile()};
+
+/* ---------- 單機模式與其他按鈕 ---------- */
+$$('#sHome [data-local]').forEach(b=>b.onclick=()=>startLevel(+b.dataset.local));
+$$('[data-say]').forEach(b=>b.onclick=()=>say($('#'+b.dataset.say).textContent));
+['#bBack2','#bBack3'].forEach(s=>$(s).onclick=()=>{hush();G=null;resetStage();show('sHome')});
+['#bRep0','#bRep1','#bRep2'].forEach(s=>$(s).onclick=()=>{repBack=document.querySelector('.scr.on')?.id||'sHome';openReport()});
+$('#bRepClose').onclick=()=>show(repBack);
+$('#bClear').onclick=()=>{R={1:null,2:null,3:null};openReport()};
+$('#bCsv').onclick=()=>{const t=csv(),box=$('#csvBox');const fb=()=>{box.value=t;box.style.display='block';box.select()};
+ try{navigator.clipboard.writeText(t).then(()=>{$('#bCsv').textContent='已複製，可貼到 Excel';setTimeout(()=>$('#bCsv').textContent='複製全部試次資料（CSV）',2500)},fb)}catch(e){fb()}};
+$('#bSet').onclick=()=>{back='sHome';buildSet();show('sSet')};
+$('#bSetOk').onclick=()=>{saveSet();show(back)};
+$('#bSetReset').onclick=()=>{S={...DEF};buildSet()};
+$('#bHelp').onclick=()=>{back='sHome';show('sHelp')};$('#bHelpOk').onclick=()=>show(back);
+$$('#bar .pos').forEach(b=>b.onclick=()=>setPos(b.dataset.p));
+$('#bPause').onclick=togglePause;
+$('#bEnd').onclick=()=>{if(G)endLevel()};
+$('#bHide').onclick=()=>{barHidden=true;$('#bar').classList.add('hide')};
+$('#bProf').onclick=saveProfile;$('#nick').addEventListener('keydown',e=>{if(e.key==='Enter')saveProfile()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
+ if(k==='f'||k==='F'){if(MODE==='screen'||MODE==='local')try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(err){}return}
+ if(MODE!=='local')return;
+ if(['ArrowLeft','a','A'].includes(k)){setPos('left');e.preventDefault()}
+ else if(['ArrowRight','d','D'].includes(k)){setPos('right');e.preventDefault()}
+ else if(['ArrowDown','s','S',' '].includes(k)){setPos('center');e.preventDefault()}
+ else if(k==='p'||k==='P')togglePause();
+ else if(k==='h'||k==='H'){barHidden=!barHidden;$('#bar').classList.toggle('hide',barHidden||!G||!!document.querySelector('.scr.on'))}
+ else if(k==='Escape'){hush();G=null;resetStage();show('sHome')}});
+$$('[data-ic]').forEach(e=>e.innerHTML=e.dataset.ic.split(',').map(p=>art(...p.split(':'))).join(''));
+addEventListener('resize',()=>{if(MODE==='screen')renderCrew()});
+
+/* ---------- 連線 ---------- */
+const NET=(()=>{
+ const q=new URLSearchParams(location.search);
+ const room=(q.get('room')||'main').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,32)||'main';
+ const url=window.ARK_WS_URL||((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?room='+encodeURIComponent(room));
+ let ws=null,myId=null,my={},tries=0;const pc=[],tc={};
+ function deliver(all){const arr=Object.entries(all||{}).filter(([,p])=>p).map(([id,p])=>Object.freeze({peer:id,by:null,isMe:id===myId,sameTab:id===myId,kind:'viewer',guest:false,presence:p,updatedAt:Date.now()}));pc.forEach(f=>{try{f({peers:arr})}catch(e){console.error(e)}})}
+ function dispatch(topic,data,from){(tc[topic]||[]).forEach(f=>{try{f({topic,data,peer:from,isMe:from===myId,sameTab:from===myId,kind:'viewer'})}catch(e){console.error(e)}})}
+ function connect(){if(location.protocol==='file:'){RST='off';renderAll();return}
+  try{ws=new WebSocket(url)}catch(e){RST='off';renderAll();return}
+  ws.onopen=()=>{tries=0;ws.send(JSON.stringify({t:'me',p:my}))};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+   if(m.t==='hello')myId=m.id;else if(m.t==='list')deliver(m.all);else if(m.t==='ev')dispatch(m.topic,m.data,m.from)};
+  ws.onclose=()=>{myId=null;PEERS=[];RST='off';renderAll();setTimeout(connect,Math.min(10000,1000*2**tries++))}}
+ const send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false};
+ return{room,start:connect,
+  presence(p){for(const k in p){if(p[k]==null)delete my[k];else my[k]=p[k]}send({t:'me',p:my});return Promise.resolve()},
+  emit(topic,data){return send({t:'ev',topic,data})?Promise.resolve():Promise.reject({code:'offline'})},
+  on(t,f){(tc[t]??=[]).push(f)},
+  onPeers(f){pc.push(f)}};
+})();
+async function canPickRole(){return true}
+const rTimer=setTimeout(()=>{if(RST==='wait'){RST='off';renderAll()}},15000);
+NET.onPeers(ch=>{PEERS=ch.peers;RST='on';clearTimeout(rTimer);
+ if(MODE==='screen'&&G&&G.phase&&G.phase.name==='fall')for(const it of playerItems()){const pp=G.pp[it.peer];if(!pp)continue;if(it.sp!==pp.last){pp.changes++;if(pp.first==null&&it.sp!=='center')pp.first=G.phase.t;pp.last=it.sp}}
+ renderAll()});
+NET.on('start',m=>{const d=m.data||{},lv=d.lv|0;if(lv<1||lv>3)return;
+ if(MODE==='screen')startLevel(lv,(d.seed|0)>>>0,d.cfg&&typeof d.cfg==='object'?d.cfg:null);
+ if(MODE==='phone'){PH.lv=lv;PH.n=0;PH.total=0;R[lv]={log:[]};snSet('center',true);pushPresence();phRender()}});
+NET.on('pause',m=>{if(MODE==='screen')setPause(!!(m.data&&m.data.p))});
+NET.on('end',()=>{if(MODE==='screen'&&G)endLevel();if(MODE==='phone'){PH.lv=0;pushPresence();phRender()}});
+NET.on('pos',m=>{const d=m.data||{};if(MODE==='phone'&&d.to&&d.to===myPeer())snSet(d.p)});
+NET.on('ctr',()=>{if(MODE==='phone'&&!(SN.on&&SN.d&&SN.live))snSet('center',true)});
+NET.on('res',m=>{const d=m.data||{};if(MODE!=='phone')return;const lv=d.lv|0,n=d.n|0;if(lv<1||lv>3||!d.list||typeof d.list!=='object')return;
+ PH.lv=lv;PH.n=n;PH.total=d.total|0;if(PH.total&&n>=PH.total)PH.lv=0;
+ const tok=d.list[myPeer()];if(tok==null){pushPresence();phRender();return}
+ const r=unpackTrial(lv,n,tok);if(!r)return;
+ if(!R[lv])R[lv]={log:[]};const L=R[lv].log;if(!L.some(x=>x.n===n)&&L.length<40){L.push(r);if(r.ok)SCORE+=10}
+ phFeedback(r.ok);pushPresence();phRender()});
+NET.start();
+renderAll();
+(async()=>{const h=location.hash.slice(1),map={player:'phone',phone:'phone',sensor:'phone',screen:'screen',therapist:'therapist'};
+ if(map[h])return setRole(map[h]);if(await canPickRole())show('sRole');else setRole('phone')})();
+}
+</script>
+</body>
+</html>
