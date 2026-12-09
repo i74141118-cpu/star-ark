@@ -1,0 +1,10 @@
+{
+  "name": "star-ark-ef-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "星際方舟號 執行功能訓練遊戲（多人伺服器版）",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
